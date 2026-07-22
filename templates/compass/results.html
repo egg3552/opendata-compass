@@ -1,0 +1,221 @@
+{% extends "compass/base.html" %}
+{% block title %}Results · OpenData Compass{% endblock %}
+{% block content %}
+<div class="container compass-container results-page">
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>
+  {% endfor %}
+  <a class="back-link" href="{% url 'compass:home' %}">← New search</a>
+
+  <div class="results-heading">
+    <div class="eyebrow">YOUR RESEARCH QUESTION</div>
+    <h1>{{ research.question }}</h1>
+  </div>
+
+  {% if research.status == "complete" %}
+    <section class="requirements-panel">
+      <div>
+        <div class="eyebrow">INTERPRETED REQUIREMENTS</div>
+        <h2>What Compass looked for</h2>
+      </div>
+      <div class="requirement-chips">
+        <span><small>Subject</small>{{ research.requirements.core_subject }}</span>
+        {% if research.requirements.geography %}
+          <span><small>Geography</small>{{ research.requirements.geography|join:", " }}</span>
+        {% endif %}
+        {% if research.requirements.time_range %}
+          <span><small>Time</small>{{ research.requirements.time_range }}</span>
+        {% endif %}
+        {% if research.requirements.preferred_formats %}
+          <span>
+            <small>Format</small>{{ research.requirements.preferred_formats|join:", " }}
+          </span>
+        {% endif %}
+        {% if research.requirements.granularity %}
+          <span><small>Granularity</small>{{ research.requirements.granularity }}</span>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if research.recommendations %}
+      <div class="results-toolbar">
+        <div>
+          <span class="result-count">{{ research.recommendations|length }}</span>
+          <h2>Recommended datasets</h2>
+          <p>Ranked by relevance and metadata quality</p>
+        </div>
+        <form method="post" action="{% url 'compass:save_brief' research.id %}">
+          {% csrf_token %}
+          <button class="btn save-btn" {% if research.datahub_document_urn %}disabled{% endif %}>
+            {% if research.datahub_document_urn %}✓ Saved to DataHub{% else %}＋ Save research brief{% endif %}
+          </button>
+        </form>
+      </div>
+
+      <div class="dataset-list">
+        {% for item in research.recommendations %}
+          <article class="dataset-card">
+            <div class="rank">{{ forloop.counter|stringformat:"02d" }}</div>
+            <div class="dataset-main">
+              <div class="dataset-title-row">
+                <div>
+                  <div class="provider">{{ item.dataset.provider|default:"Provider not provided" }}</div>
+                  <h3>{{ item.dataset.name }}</h3>
+                </div>
+                <div class="score-ring" style="--score: {{ item.score }}">
+                  <strong>{{ item.score }}</strong>
+                  <span>match</span>
+                </div>
+              </div>
+
+              <p class="description">{{ item.dataset.description|default:"Not provided" }}</p>
+              <div class="metadata-grid">
+                <div>
+                  <small>Geography</small>
+                  <span>{{ item.dataset.geographic_coverage|default:"Not provided" }}</span>
+                </div>
+                <div>
+                  <small>Temporal coverage</small>
+                  <span>{{ item.dataset.temporal_coverage|default:"Not provided" }}</span>
+                </div>
+                <div>
+                  <small>Updated</small>
+                  <span>{{ item.dataset.update_frequency|default:"Not provided" }}</span>
+                </div>
+                <div>
+                  <small>Licence</small>
+                  <span>{{ item.dataset.licence|default:"Not provided" }}</span>
+                </div>
+              </div>
+
+              <div class="format-row">
+                {% for format in item.dataset.formats %}
+                  <span>{{ format }}</span>
+                {% empty %}
+                  <span>Format not provided</span>
+                {% endfor %}
+              </div>
+              <div class="why">
+                <span class="why-icon">✦</span>
+                <div>
+                  <small>WHY THIS MATCHES</small>
+                  <p>{{ item.explanation }}</p>
+                </div>
+              </div>
+
+              {% if item.limitations %}
+                <div class="limitations">
+                  <strong>Limitations</strong> · {{ item.limitations|join:"; " }}
+                </div>
+              {% endif %}
+              <details class="metadata-details">
+                <summary>View DataHub metadata & related datasets</summary>
+                <div class="details-body">
+                  <p><strong>DataHub URN</strong><br><code>{{ item.dataset.urn }}</code></p>
+                  <p>
+                    <strong>Fields</strong><br>
+                    {{ item.dataset.fields|join:", "|default:"Not provided" }}
+                  </p>
+                  {% if item.related %}
+                    <p><strong>Related datasets</strong></p>
+                    <ul>
+                      {% for related in item.related %}
+                        <li>{{ related.name }} <span>— {{ related.reason }}</span></li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                </div>
+              </details>
+              {% if item.dataset.source_url %}
+                <a
+                  class="source-link"
+                  href="{{ item.dataset.source_url }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Open source dataset ↗</a>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <span>⌁</span>
+        <h2>No matching datasets found</h2>
+        <p>
+          DataHub returned no dataset entities for these terms. Try a broader subject or ingest
+          more public metadata.
+        </p>
+        <a class="btn compass-btn" href="{% url 'compass:home' %}">Try another search</a>
+      </div>
+    {% endif %}
+
+    <section class="transparency-panel">
+      <details>
+        <summary>
+          <span>
+            <b>✦</b>
+            <span>
+              <strong>How DataHub powered this recommendation</strong>
+              <small>Search provenance and ranking inputs</small>
+            </span>
+          </span>
+          <em>Show details ＋</em>
+        </summary>
+        <div class="transparency-body">
+          <div>
+            <small>Search terms sent to DataHub MCP</small>
+            {% for term in research.transparency.search_terms %}<code>{{ term }}</code>{% endfor %}
+          </div>
+          <div>
+            <small>Candidate entities retrieved</small>
+            <strong>{{ research.transparency.candidate_count }}</strong>
+          </div>
+          <div>
+            <small>Metadata fields used for ranking</small>
+            <p>{{ research.transparency.fields_used|join:", " }}</p>
+          </div>
+          <div>
+            <small>Research brief written back</small>
+            <p>
+              {% if research.transparency.brief_written %}
+                Yes — {{ research.datahub_document_urn }}
+              {% else %}
+                No
+              {% endif %}
+            </p>
+          </div>
+          <div class="full">
+            <small>DataHub URNs used</small>
+            {% for urn in research.transparency.candidate_urns %}<code>{{ urn }}</code>{% endfor %}
+          </div>
+        </div>
+      </details>
+    </section>
+  {% else %}
+    <div class="error-state">
+      <span>!</span>
+      <h2>
+        {% if research.status == "datahub_unavailable" %}
+          DataHub is unavailable
+        {% elif research.status == "mcp_misconfigured" %}
+          MCP discovery tools are unavailable
+        {% else %}
+          The search could not be completed
+        {% endif %}
+      </h2>
+      <p>{{ research.error_message }}</p>
+      <div class="setup-hint">
+        <strong>Check the integration</strong>
+        <code>DATAHUB_GMS_URL=http://localhost:8080</code>
+        <code>DATAHUB_MCP_URL=http://localhost:8001/mcp</code>
+        <p>
+          Start DataHub Core, then run the official <code>mcp-server-datahub</code> configured
+          against the same GMS URL.
+        </p>
+      </div>
+      <a class="btn compass-btn" href="{% url 'compass:home' %}">Return to search</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

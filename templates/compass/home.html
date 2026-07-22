@@ -1,0 +1,120 @@
+{% extends "compass/base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="container compass-container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <div class="eyebrow">PUBLIC DATA, POINTED IN THE RIGHT DIRECTION</div>
+        <h1>Find the dataset that moves your idea forward.</h1>
+        <p class="lead-copy">
+          Describe what you’re trying to understand or build. OpenData Compass searches your
+          DataHub catalogue, ranks the strongest matches, and shows its working.
+        </p>
+      </div>
+      <div class="col-lg-5 d-none d-lg-block">
+        <div class="orbital" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orb-core">✦</div>
+          <span class="orb-dot dot-a"></span>
+          <span class="orb-dot dot-b"></span>
+          <span class="orb-dot dot-c"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-panel">
+      <form method="post" action="{% url 'compass:search' %}">
+        {% csrf_token %}
+        <label class="form-label search-label" for="{{ form.question.id_for_label }}">
+          What data do you need?
+        </label>
+        {{ form.question }}
+        {% if form.question.errors %}
+          <div class="text-danger small mt-2">{{ form.question.errors|striptags }}</div>
+        {% endif %}
+
+        <div class="row g-3 mt-1 optional-filters">
+          <div class="col-md-5">
+            <label class="form-label" for="{{ form.geography.id_for_label }}">
+              Geography <span>optional</span>
+            </label>
+            {{ form.geography }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="{{ form.preferred_format.id_for_label }}">
+              Format <span>optional</span>
+            </label>
+            {{ form.preferred_format }}
+          </div>
+          <div class="col-md-3 d-flex align-items-end pb-2">
+            <div class="form-check">
+              {{ form.open_licence }}
+              <label class="form-check-label" for="{{ form.open_licence.id_for_label }}">
+                Open licence only
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+          <div class="grounded-note">
+            <span>◆</span> Recommendations grounded in DataHub metadata
+          </div>
+          <button class="btn compass-btn" type="submit">
+            Find datasets <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="examples-section">
+  <div class="container compass-container">
+    <div class="d-flex align-items-end justify-content-between mb-4">
+      <div>
+        <div class="eyebrow">TRY AN EXAMPLE</div>
+        <h2>Start with a real question</h2>
+      </div>
+      <span class="small muted">Click to use</span>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-4">
+        <button
+          class="example-card"
+          data-query="I am building a tool to compare housing affordability and average income across UK regions."
+        >
+          <span class="example-icon coral">⌂</span>
+          <strong>Housing affordability</strong>
+          <span>Compare house prices and income across UK regions.</span>
+          <em>Explore →</em>
+        </button>
+      </div>
+      <div class="col-md-4">
+        <button
+          class="example-card"
+          data-query="Find monthly air quality and respiratory health datasets for US cities."
+        >
+          <span class="example-icon blue">≈</span>
+          <strong>Air quality & health</strong>
+          <span>Connect pollution measures with local health outcomes.</span>
+          <em>Explore →</em>
+        </button>
+      </div>
+      <div class="col-md-4">
+        <button
+          class="example-card"
+          data-query="I need country-level renewable energy and carbon emissions data from 2000 onwards via API."
+        >
+          <span class="example-icon green">↗</span>
+          <strong>Energy transition</strong>
+          <span>Track renewables and emissions across countries.</span>
+          <em>Explore →</em>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

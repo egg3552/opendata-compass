@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opendata-compass"
+version = "0.1.0"
+description = "AI-assisted public dataset discovery grounded in DataHub metadata"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django>=5.1,<5.3",
+  "acryl-datahub[datahub-rest]>=1.1.0,<2",
+  "httpx>=0.28,<1",
+  "openai>=1.99,<3",
+  "pydantic>=2.10,<3",
+  "python-dotenv>=1.0,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9",
+  "pytest-django>=4.9,<5",
+  "ruff>=0.11,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["config*", "compass*"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-q"
+markers = ["integration: requires a running local DataHub instance"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = ["compass/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "DJ"]
+ignore = ["DJ001"]
