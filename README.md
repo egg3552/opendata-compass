@@ -12,6 +12,12 @@ the agent reads governed dataset context through the official MCP server, comple
 transparent recommendation task, and saves the resulting research brief to DataHub for the
 next person or agent.
 
+> **Demo evidence status:** DataHub-backed screenshots and the under-three-minute video are
+> pending the final local integration run. Until then, judges can inspect the
+> [representative research brief](examples/04-sample-research-brief.md), automated-test badge,
+> architecture, and complete demo storyboard. No fake screenshots or mocked integration states
+> are used.
+
 ## The problem
 
 Public data is abundant but fragmented across portals with inconsistent names, schemas, licences, geography labels, and update schedules. Keyword search often returns a long list of plausible links while leaving the user to decide whether a dataset actually covers the right place, years, format, and level of detail.
@@ -59,7 +65,10 @@ The explicit pipeline is:
 
 ## Quick start
 
-Prerequisites: Python 3.12; hardware virtualization enabled in BIOS/UEFI; Docker Desktop with 8 GB or more memory for local DataHub; `uv`/`uvx` for the official MCP package; and Node.js/`npx` for the stdio-to-HTTP bridge below. GNU Make is optional.
+Prerequisites: Python 3.12; hardware virtualization enabled in BIOS/UEFI; Docker Desktop
+configured with at least 2 CPUs, 8 GB RAM, 2 GB swap, and 13 GB free disk for local DataHub;
+`uv`/`uvx` for the official MCP package; and Node.js/`npx` for the stdio-to-HTTP bridge below.
+GNU Make is optional.
 
 ### 1. Install the app
 
@@ -67,14 +76,28 @@ Prerequisites: Python 3.12; hardware virtualization enabled in BIOS/UEFI; Docker
 git clone https://github.com/egg3552/opendata-compass.git
 cd opendata-compass
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+```
+
+PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+Copy-Item .env.example .env
 python -m pip install -e ".[dev]"
-cp .env.example .env
 python manage.py migrate
 ```
 
-Equivalent convenience commands are `make install` and `make migrate`.
+macOS/Linux:
+
+```bash
+source .venv/bin/activate
+cp .env.example .env
+python -m pip install -e ".[dev]"
+python manage.py migrate
+```
+
+After activating the environment and copying `.env.example`, GNU Make users may replace the
+two corresponding Python commands with `make install` and `make migrate`.
 
 ### 2. Start local DataHub Core
 
@@ -84,7 +107,9 @@ The [official DataHub quickstart](https://docs.datahub.com/docs/quickstart) uses
 datahub docker quickstart
 ```
 
-Wait for the UI at <http://localhost:9002> and GMS at <http://localhost:8080>. A local quickstart generally does not require `DATAHUB_GMS_TOKEN`; authenticated deployments do.
+Wait for the UI at <http://localhost:9002> and GMS at <http://localhost:8080>. Sign in to the
+local UI with username `datahub` and password `datahub`. A local quickstart generally does not
+require `DATAHUB_GMS_TOKEN`; authenticated deployments do.
 
 ### 3. Ingest the public catalogue
 
@@ -116,7 +141,7 @@ $env:DATAHUB_GMS_URL="http://localhost:8080"
 $env:DATAHUB_GMS_TOKEN=""
 $env:TOOLS_IS_MUTATION_ENABLED="true"
 $env:SAVE_DOCUMENT_TOOL_ENABLED="true"
-npx -y supergateway --stdio "uvx mcp-server-datahub@latest" --outputTransport streamableHttp --stateful --port 8001
+npx -y supergateway@3.4.3 --stdio "uvx mcp-server-datahub@0.6.0" --outputTransport streamableHttp --stateful --port 8001
 ```
 
 macOS/Linux:
@@ -125,12 +150,22 @@ macOS/Linux:
 DATAHUB_GMS_URL=http://localhost:8080 \
 TOOLS_IS_MUTATION_ENABLED=true \
 SAVE_DOCUMENT_TOOL_ENABLED=true \
-npx -y supergateway \
-  --stdio "uvx mcp-server-datahub@latest" \
+npx -y supergateway@3.4.3 \
+  --stdio "uvx mcp-server-datahub@0.6.0" \
   --outputTransport streamableHttp --stateful --port 8001
 ```
 
-This exposes `http://localhost:8001/mcp`, matching `.env.example`. The official server requires DataHub Core 1.4.0+ for `save_document`; the app discovers the tool at runtime and gives a precise disabled message when it is absent. See [DataHub’s current MCP guide](https://docs.datahub.com/docs/features/feature-guides/mcp) and [the official MCP server](https://github.com/acryldata/mcp-server-datahub).
+Leave this bridge running and open another terminal for Django. The command pins
+[`mcp-server-datahub` 0.6.0](https://pypi.org/project/mcp-server-datahub/0.6.0/) and
+[`supergateway` 3.4.3](https://www.npmjs.com/package/supergateway/v/3.4.3) so the judging setup
+does not change unexpectedly. Update either version only after rerunning the live integration
+test.
+
+This exposes `http://localhost:8001/mcp`, matching `.env.example`. The official server requires
+DataHub Core 1.4.0+ for `save_document`; the app discovers the tool at runtime and gives a precise
+disabled message when it is absent. See
+[DataHub’s current MCP guide](https://docs.datahub.com/docs/features/feature-guides/mcp) and
+[the official MCP server](https://github.com/acryldata/mcp-server-datahub).
 
 ### 5. Run
 
@@ -145,7 +180,7 @@ Open <http://127.0.0.1:8000>. The navigation indicator checks MCP independently 
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `DATAHUB_GMS_URL` | DataHub metadata service used by ingestion and MCP | `http://localhost:8080` |
+| `DATAHUB_GMS_URL` | DataHub metadata service used by ingestion; also export it for the MCP bridge | `http://localhost:8080` |
 | `DATAHUB_GMS_TOKEN` | Optional DataHub PAT/service token | empty |
 | `DATAHUB_MCP_URL` | Streamable-HTTP MCP endpoint used by Django | `http://localhost:8001/mcp` |
 | `OPENAI_API_KEY` | Optional key for structured intent and prose | empty |
@@ -153,6 +188,7 @@ Open <http://127.0.0.1:8000>. The navigation indicator checks MCP independently 
 | `DEMO_MODE` | Deterministic intent/explanations; still uses DataHub MCP | `true` |
 | `DJANGO_SECRET_KEY` | Django signing key | unsafe local default |
 | `DJANGO_DEBUG` | Detailed local error handling | `true` |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts accepted by Django | `localhost,127.0.0.1,testserver` |
 
 Never commit `.env` or credentials. For unattended/production use, prefer a scoped DataHub service account token.
 
@@ -173,19 +209,37 @@ Set `DEMO_MODE=true`, or leave `OPENAI_API_KEY` empty. The app then uses determi
 | Update recency | 8 |
 | Provider relevance | 5 |
 
-Missing fields are rendered as “Not provided” and included under limitations.
+Missing values are rendered as “Not provided.” Missing coverage, format, licence,
+update-frequency, last-modified, and schema metadata are surfaced under limitations, as are
+mismatches against requested geography, time, format, and licence constraints.
 
 ## Tests and quality
 
+Run the checks directly on every platform:
+
 ```bash
-make test
-make lint
+python -m ruff format --check .
+python -m ruff check .
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python -m pytest
 ```
+
+GNU Make users can run `make check` for formatting, lint, Django checks, and tests; run the migration-drift command separately.
 
 The suite covers intent validation, stable URNs, fixture/live normalization, SDK aspect construction, ranking, deduplication, missing metadata, MCP errors/SSE decoding, demo explanations, brief serialization, and the main search view. An opt-in integration test is available:
 
+PowerShell:
+
+```powershell
+$env:RUN_DATAHUB_INTEGRATION="1"
+python -m pytest -m integration
+```
+
+macOS/Linux:
+
 ```bash
-RUN_DATAHUB_INTEGRATION=1 pytest -m integration
+RUN_DATAHUB_INTEGRATION=1 python -m pytest -m integration
 ```
 
 ## Project map
@@ -197,7 +251,7 @@ compass/services/datahub/       SDK ingestion, URNs, MCP client
 compass/services/importers/     fixture and live portal collectors
 compass/services/ranking/       transparent deterministic scoring
 compass/management/commands/    ingest_public_datasets
-fixtures/public_datasets/       42-record static fallback catalogue
+fixtures/public_datasets/       42-record provenance-labelled ingestion fixture
 templates/ and static/          responsive server-rendered UI
 tests/                          unit, view, and optional integration tests
 docs/                           DataHub setup, demo script, screenshots
@@ -219,9 +273,19 @@ The folder also includes a
 [representative serialized research brief](examples/04-sample-research-brief.md) for judging
 without a running stack.
 
-## Screenshots
+## Demo evidence
 
-The visual design includes a responsive query workspace, ranked dataset cards, metadata expansion, related datasets, integration/error states, and a collapsible DataHub transparency panel. Capture guidance is in [docs/screenshots/README.md](docs/screenshots/README.md). Screenshots are intentionally not fabricated before the local DataHub-backed demo is running.
+Currently inspectable evidence includes the
+[representative research brief](examples/04-sample-research-brief.md), the green CI badge, and the
+[under-three-minute demo storyboard](docs/demo-script.md). The final evidence set will add:
+
+- Home and ranked-results screenshots from a running DataHub-backed instance.
+- The expanded MCP transparency panel.
+- The saved Recommendation document open in DataHub.
+- A public demonstration video under three minutes.
+
+Capture guidance is in [docs/screenshots/README.md](docs/screenshots/README.md). Screenshots are
+intentionally not fabricated before the local DataHub-backed demo is running.
 
 ## Known limitations
 
