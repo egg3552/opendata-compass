@@ -1,8 +1,16 @@
 # OpenData Compass
 
+[![test](https://github.com/egg3552/opendata-compass/actions/workflows/test.yml/badge.svg)](https://github.com/egg3552/opendata-compass/actions/workflows/test.yml)
+
 OpenData Compass is an AI-assisted public-dataset discovery agent built on DataHub. Describe a research question or product idea; it searches dataset entities through the official DataHub MCP server, retrieves their metadata, ranks them transparently, and explains the strongest matches without inventing missing facts.
 
 > Hackathon MVP · Django 5 · Python 3.12 · DataHub Core + Python SDK + MCP
+
+Built for [Build with DataHub: The Agent Hackathon](https://datahub.devpost.com/) under
+**Agents That Do Real Work**. DataHub is the system of record for discovery and write-back:
+the agent reads governed dataset context through the official MCP server, completes a
+transparent recommendation task, and saves the resulting research brief to DataHub for the
+next person or agent.
 
 ## The problem
 
@@ -56,7 +64,7 @@ Prerequisites: Python 3.12; hardware virtualization enabled in BIOS/UEFI; Docker
 ### 1. Install the app
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/egg3552/opendata-compass.git
 cd opendata-compass
 python -m venv .venv
 # Windows: .venv\Scripts\activate
@@ -196,7 +204,9 @@ docs/                           DataHub setup, demo script, screenshots
 examples/                       sample requests and representative outputs
 ```
 
-See [PLAN.md](PLAN.md), [docs/datahub-setup.md](docs/datahub-setup.md), and [docs/demo-script.md](docs/demo-script.md).
+See [PLAN.md](PLAN.md), [docs/datahub-setup.md](docs/datahub-setup.md),
+[docs/demo-script.md](docs/demo-script.md), and
+[docs/devpost-submission.md](docs/devpost-submission.md).
 
 ## Example queries
 
@@ -205,6 +215,9 @@ See [PLAN.md](PLAN.md), [docs/datahub-setup.md](docs/datahub-setup.md), and [doc
 - “I need country-level renewable energy and carbon emissions data from 2000 onwards via API.”
 
 Representative, explicitly non-live outputs are in [`examples/`](examples/). Real rankings depend on the entities returned by your DataHub instance.
+The folder also includes a
+[representative serialized research brief](examples/04-sample-research-brief.md) for judging
+without a running stack.
 
 ## Screenshots
 

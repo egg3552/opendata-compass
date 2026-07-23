@@ -16,10 +16,36 @@ def test_deterministic_intent_extracts_constraints():
     )
     assert "housing" in intent.keywords
     assert "house prices" in intent.keywords
+    assert "and" not in intent.keywords
+    assert "monthly" not in intent.keywords
+    assert "csv" not in intent.keywords
     assert intent.geography == ["United Kingdom"]
     assert intent.preferred_formats == ["CSV"]
+    assert intent.granularity is None
     assert intent.update_frequency == "Monthly"
-    assert intent.time_range == "2020–2020"
+    assert intent.time_range == "2020 onwards"
+
+
+def test_deterministic_intent_detects_plural_granularity():
+    regional = deterministic_intent("Compare housing across UK regions")
+    cities = deterministic_intent("Find air quality for US cities")
+
+    assert regional.granularity == "Regional"
+    assert cities.granularity == "City"
+    assert "regions" not in regional.keywords
+    assert "cities" not in cities.keywords
+
+
+def test_form_constraint_labels_do_not_become_topic_keywords():
+    intent = deterministic_intent(
+        "Find housing data\n\n"
+        "Constraints: Geography: UK; Preferred format: CSV; Open licence required"
+    )
+
+    assert intent.keywords == ["housing", "house prices", "rent", "affordability", "dwelling"]
+    assert intent.geography == ["United Kingdom"]
+    assert intent.preferred_formats == ["CSV"]
+    assert intent.licence_constraints == ["Open licence"]
 
 
 def test_intent_rejects_unknown_fields():

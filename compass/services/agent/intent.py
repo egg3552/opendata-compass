@@ -21,28 +21,79 @@ SYNONYMS = {
     "education": ["schools", "students", "attainment"],
 }
 STOP_WORDS = {
+    "and",
     "about",
     "across",
     "after",
     "also",
+    "annual",
+    "api",
+    "are",
+    "authority",
+    "but",
     "build",
     "building",
     "compare",
+    "constraints",
+    "countries",
+    "country",
+    "country-level",
+    "csv",
+    "city",
+    "cities",
+    "daily",
     "data",
     "dataset",
+    "datasets",
     "find",
+    "for",
+    "format",
     "from",
+    "geography",
+    "geojson",
     "have",
     "into",
+    "json",
+    "licence",
+    "license",
+    "local",
+    "monthly",
+    "nation",
+    "national",
+    "neighborhood",
+    "neighborhoods",
+    "neighbourhood",
+    "neighbourhoods",
+    "not",
     "need",
+    "onwards",
+    "open",
+    "our",
+    "please",
+    "postcode",
+    "postcodes",
+    "preferred",
+    "quarterly",
+    "region",
+    "regional",
+    "regions",
+    "required",
+    "since",
+    "the",
     "that",
     "their",
     "this",
     "tool",
+    "via",
     "want",
     "with",
     "would",
     "using",
+    "your",
+    "weekly",
+    "xlsx",
+    "xml",
+    "yearly",
     "research",
     "application",
     "average",
@@ -92,11 +143,18 @@ def deterministic_intent(question: str) -> SearchIntent:
     formats = [label for term, label in KNOWN_FORMATS.items() if re.search(rf"\b{term}\b", lowered)]
     years = re.findall(r"\b(?:19|20)\d{2}\b", question)
     subject = " ".join(keywords[:4]) or question[:100]
+    time_range = None
+    if years:
+        time_range = (
+            f"{years[0]} onwards"
+            if len(years) == 1 and re.search(r"\b(?:from|since|onwards)\b", lowered)
+            else "–".join([years[0], years[-1]])
+        )
     return SearchIntent(
         core_subject=subject,
         keywords=expanded[:20],
         geography=list(dict.fromkeys(geography)),
-        time_range="–".join([years[0], years[-1]]) if years else None,
+        time_range=time_range,
         preferred_formats=formats,
         granularity=_detect_granularity(lowered),
         update_frequency=_detect_frequency(lowered),
@@ -108,17 +166,17 @@ def deterministic_intent(question: str) -> SearchIntent:
 
 
 def _detect_granularity(text: str) -> str | None:
-    for value in (
-        "postcode",
-        "neighbourhood",
-        "local authority",
-        "city",
-        "regional",
-        "national",
-        "country",
+    for label, terms in (
+        ("Postcode", ("postcode", "postcodes")),
+        ("Neighbourhood", ("neighbourhood", "neighbourhoods", "neighborhood", "neighborhoods")),
+        ("Local Authority", ("local authority", "local authorities")),
+        ("City", ("city", "cities")),
+        ("Regional", ("region", "regions", "regional")),
+        ("National", ("nation", "national")),
+        ("Country", ("country", "countries")),
     ):
-        if value in text:
-            return value.title()
+        if any(re.search(rf"\b{re.escape(term)}\b", text) for term in terms):
+            return label
     return None
 
 

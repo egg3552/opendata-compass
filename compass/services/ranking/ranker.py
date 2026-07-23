@@ -15,6 +15,18 @@ WEIGHTS = {
     "recency": 8,
     "provider": 5,
 }
+GEOGRAPHY_ALIASES = {
+    "united kingdom": ["United Kingdom", "England", "Scotland", "Wales", "Northern Ireland"],
+}
+OPEN_LICENCE_MARKERS = (
+    "open",
+    "cc by",
+    "cc0",
+    "creative commons",
+    "public domain",
+    "government work",
+    "odbl",
+)
 COMPLETENESS_FIELDS = (
     "description",
     "provider",
@@ -34,8 +46,30 @@ def _tokens(value: str) -> set[str]:
 
 
 def _contains_any(value: str | None, needles: list[str]) -> bool:
-    haystack = (value or "").casefold()
-    return any(needle.casefold() in haystack for needle in needles)
+    haystack_tokens = _tokens(value or "")
+    return any(_tokens(needle) <= haystack_tokens for needle in needles if _tokens(needle))
+
+
+def _geography_terms(geographies: list[str]) -> list[str]:
+    terms: list[str] = []
+    for geography in geographies:
+        terms.extend(GEOGRAPHY_ALIASES.get(geography.casefold(), [geography]))
+    return list(dict.fromkeys(terms))
+
+
+def _licence_matches(licence: str | None, constraints: list[str]) -> bool:
+    if not constraints:
+        return True
+    if not licence:
+        return False
+    lowered = licence.casefold()
+    for constraint in constraints:
+        if "open" in _tokens(constraint):
+            if not any(marker in lowered for marker in OPEN_LICENCE_MARKERS):
+                return False
+        elif not _contains_any(licence, [constraint]):
+            return False
+    return True
 
 
 def _temporal_match(coverage: str | None, requested: str | None) -> bool:
@@ -89,16 +123,13 @@ def rank_dataset(
     )
     dataset_tokens = _tokens(searchable)
     intent_terms = list(dict.fromkeys([intent.core_subject, *intent.keywords]))
-    overlaps = [
-        term
-        for term in intent_terms
-        if _tokens(term) & dataset_tokens or term.casefold() in searchable.casefold()
-    ]
+    overlaps = [term for term in intent_terms if _tokens(term) and _tokens(term) <= dataset_tokens]
     keyword_ratio = min(len(overlaps) / max(min(len(intent_terms), 8), 1), 1)
+    geography_terms = _geography_terms(intent.geography)
     geography_match = (
-        not intent.geography
-        or _contains_any(dataset.geographic_coverage, intent.geography)
-        or _contains_any(searchable, intent.geography)
+        not geography_terms
+        or _contains_any(dataset.geographic_coverage, geography_terms)
+        or _contains_any(searchable, geography_terms)
     )
     temporal_match = _temporal_match(dataset.temporal_coverage, intent.time_range)
     format_match = [
@@ -106,7 +137,7 @@ def rank_dataset(
         for fmt in intent.preferred_formats
         if fmt.casefold() in {value.casefold() for value in dataset.formats}
     ]
-    licence_match = not intent.licence_constraints or bool(dataset.licence)
+    licence_match = _licence_matches(dataset.licence, intent.licence_constraints)
     completeness = sum(bool(getattr(dataset, field)) for field in COMPLETENESS_FIELDS) / len(
         COMPLETENESS_FIELDS
     )
@@ -143,6 +174,7 @@ def rank_dataset(
         for field, label in (
             ("geographic_coverage", "Geographic coverage"),
             ("temporal_coverage", "Temporal coverage"),
+            ("formats", "Formats"),
             ("licence", "Licence"),
             ("update_frequency", "Update frequency"),
             ("last_modified", "Last modified date"),
@@ -150,6 +182,14 @@ def rank_dataset(
         )
         if not getattr(dataset, field)
     ]
+    if intent.geography and dataset.geographic_coverage and not geography_match:
+        limitations.append("Requested geography not matched")
+    if intent.time_range and dataset.temporal_coverage and not temporal_match:
+        limitations.append("Requested time range not matched")
+    if intent.preferred_formats and dataset.formats and not format_match:
+        limitations.append("Requested format not listed")
+    if intent.licence_constraints and dataset.licence and not licence_match:
+        limitations.append("Open licence not confirmed")
     return RankedDataset(
         dataset=dataset,
         score=round(sum(contributions.values())),
@@ -163,6 +203,7 @@ def rank_datasets(
 ) -> list[RankedDataset]:
     deduplicated = {dataset.urn: dataset for dataset in datasets}
     ranked = [rank_dataset(dataset, intent) for dataset in deduplicated.values()]
+    ranked = [item for item in ranked if item.evidence.keyword_overlap]
     return sorted(ranked, key=lambda item: (-item.score, item.dataset.name.casefold()))[:limit]
 
 
